@@ -1,0 +1,300 @@
+openapi: 3.0.3
+info:
+  title: F1 Betting API
+  description: API for placing bets on Formula 1 races
+  version: 1.0.0
+  contact:
+    name: API Support
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+
+tags:
+  - name: Sessions
+    description: Operations about F1 sessions
+  - name: Bets
+    description: Operations about bets
+  - name: Session Outcomes
+    description: Operations about session outcomes
+
+paths:
+  /sessions:
+    get:
+      tags:
+        - Sessions
+      summary: List F1 sessions
+      description: Returns a list of F1 sessions filtered by optional parameters
+      operationId: listSessions
+      parameters:
+        - name: sessionType
+          in: query
+          description: Type of session (e.g. Race, Qualifying, Practice)
+          required: false
+          schema:
+            type: string
+            example: Race
+        - name: year
+          in: query
+          description: Year of the session
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 2000
+            maximum: 2100
+            example: 2024
+        - name: country
+          in: query
+          description: Country where the session takes place
+          required: false
+          schema:
+            type: string
+            example: Italy
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SessionResponse'
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /bets:
+    post:
+      tags:
+        - Bets
+      summary: Place a bet
+      description: Places a bet on a driver for a specific F1 session
+      operationId: placeBet
+      requestBody:
+        description: Bet details
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaceBetRequest'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BetResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: User, session, or driver not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Insufficient funds
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /session-outcomes:
+    post:
+      tags:
+        - Session Outcomes
+      summary: Process a session outcome
+      description: Processes the outcome of a completed F1 session and updates bet statuses
+      operationId: processSessionOutcome
+      requestBody:
+        description: Session outcome details
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionOutcomeRequest'
+      responses:
+        '200':
+          description: Successful operation
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Session or driver not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    SessionResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        externalId:
+          type: integer
+          format: int64
+          example: 12345
+        name:
+          type: string
+          example: Italian Grand Prix
+        type:
+          type: string
+          example: Race
+        country:
+          type: string
+          example: Italy
+        year:
+          type: integer
+          format: int32
+          example: 2024
+        drivers:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionDriver'
+
+    SessionDriver:
+      type: object
+      properties:
+        driverId:
+          type: integer
+          format: int32
+          example: 44
+          description: OpenF1 driver number
+        fullName:
+          type: string
+          example: Lewis Hamilton
+        odds:
+          type: integer
+          format: int32
+          example: 2
+          description: Betting odds for this driver
+
+    PlaceBetRequest:
+      type: object
+      required:
+        - userId
+        - sessionId
+        - driverId
+        - amount
+      properties:
+        userId:
+          type: integer
+          format: int64
+          example: 1
+        sessionId:
+          type: integer
+          format: int64
+          example: 1
+        driverId:
+          type: integer
+          format: int64
+          example: 1
+        amount:
+          type: number
+          format: decimal
+          example: 100.00
+
+    BetResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        userId:
+          type: integer
+          format: int64
+          example: 1
+        sessionId:
+          type: integer
+          format: int64
+          example: 1
+        driverId:
+          type: integer
+          format: int64
+          example: 1
+        amount:
+          type: number
+          format: decimal
+          example: 100.00
+        timestamp:
+          type: string
+          format: date-time
+          example: 2024-08-16T12:00:00Z
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - COMPLETE
+          example: ACTIVE
+
+    SessionOutcomeRequest:
+      type: object
+      required:
+        - sessionId
+        - winningDriverId
+      properties:
+        sessionId:
+          type: integer
+          format: int64
+          example: 1
+          description: The ID of the session that has finished
+        winningDriverId:
+          type: integer
+          format: int64
+          example: 1
+          description: The ID of the driver who won the session
+
+    Error:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+          example: 2024-08-16T12:00:00Z
+        status:
+          type: integer
+          format: int32
+          example: 400
+        error:
+          type: string
+          example: Bad Request
+        message:
+          type: string
+          example: Invalid request parameters
+        path:
+          type: string
+          example: /bets
